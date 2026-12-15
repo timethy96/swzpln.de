@@ -134,26 +134,33 @@ class AppState {
 
 	private loadCookie<T>(name: string, fallback: T): T {
 		if (!browser) return fallback;
-		const match = document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'));
-		if (match) {
-			try {
-				return JSON.parse(decodeURIComponent(match[2]));
-			} catch {
-				return fallback;
-			}
+		try {
+			// Im fremden Rahmen verwirft der Browser Cookies (Safari auch partitionierte), localStorage hält
+			const raw =
+				window.self === window.top
+					? document.cookie.match(new RegExp('(^| )' + name + '=([^;]+)'))?.[2]
+					: localStorage.getItem(name);
+			return raw ? JSON.parse(decodeURIComponent(raw)) : fallback;
+		} catch {
+			return fallback; // auch: Speicher im Rahmen gesperrt (z. B. Inkognito)
 		}
-		return fallback;
 	}
 
 	private saveToCookie(name: string, value: unknown) {
 		if (!browser) return;
 		const str = JSON.stringify(value);
+		if (window.self !== window.top) {
+			try {
+				localStorage.setItem(name, encodeURIComponent(str));
+			} catch {
+				// Speicher im Rahmen gesperrt: dann nicht merken
+			}
+			return;
+		}
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity
 		const expires = new Date();
 		expires.setTime(expires.getTime() + 30 * 24 * 60 * 60 * 1000); // 30 days
-		// Im fremden Rahmen speichert der Browser nur partitionierte Cookies mit SameSite=None
-		const sameSite = window.self === window.top ? 'Lax' : 'None;Partitioned';
-		document.cookie = `${name}=${encodeURIComponent(str)};expires=${expires.toUTCString()};path=/;SameSite=${sameSite};Secure`;
+		document.cookie = `${name}=${encodeURIComponent(str)};expires=${expires.toUTCString()};path=/;SameSite=Lax;Secure`;
 	}
 }
 

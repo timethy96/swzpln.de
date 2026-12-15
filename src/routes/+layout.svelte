@@ -29,15 +29,29 @@
 	// Cookie utilities (browser-only)
 	function setCookie(name: string, value: string, days: number): void {
 		if (typeof document === 'undefined') return;
+		if (window.self !== window.top) {
+			try {
+				localStorage.setItem(name, value); // fremder Rahmen, siehe state.svelte.ts
+			} catch {
+				// Speicher im Rahmen gesperrt: dann nicht merken
+			}
+			return;
+		}
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity
 		const expires = new Date();
 		expires.setTime(expires.getTime() + days * 24 * 60 * 60 * 1000);
-		const sameSite = window.self === window.top ? 'Lax' : 'None;Partitioned'; // fremder Rahmen
-		document.cookie = `${name}=${value};expires=${expires.toUTCString()};path=/;SameSite=${sameSite};Secure`;
+		document.cookie = `${name}=${value};expires=${expires.toUTCString()};path=/;SameSite=Lax;Secure`;
 	}
 
 	function getCookie(name: string): string | null {
 		if (typeof document === 'undefined') return null;
+		if (window.self !== window.top) {
+			try {
+				return localStorage.getItem(name);
+			} catch {
+				return null;
+			}
+		}
 		const nameEQ = name + '=';
 		const ca = document.cookie.split(';');
 		for (let i = 0; i < ca.length; i++) {
