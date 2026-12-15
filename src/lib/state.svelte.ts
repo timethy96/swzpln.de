@@ -151,7 +151,9 @@ class AppState {
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity
 		const expires = new Date();
 		expires.setTime(expires.getTime() + 30 * 24 * 60 * 60 * 1000); // 30 days
-		document.cookie = `${name}=${encodeURIComponent(str)};expires=${expires.toUTCString()};path=/;SameSite=Lax;Secure`;
+		// Im fremden Rahmen speichert der Browser nur partitionierte Cookies mit SameSite=None
+		const sameSite = window.self === window.top ? 'Lax' : 'None;Partitioned';
+		document.cookie = `${name}=${encodeURIComponent(str)};expires=${expires.toUTCString()};path=/;SameSite=${sameSite};Secure`;
 	}
 }
 

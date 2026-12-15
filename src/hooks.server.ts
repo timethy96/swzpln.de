@@ -2,6 +2,7 @@ import type { Handle } from '@sveltejs/kit';
 import { sequence } from '@sveltejs/kit/hooks';
 import { paraglideMiddleware } from '$lib/paraglide/server';
 import { env } from '$env/dynamic/public';
+import { env as privateEnv } from '$env/dynamic/private';
 
 const handleParaglide: Handle = ({ event, resolve }) =>
 	paraglideMiddleware(
@@ -20,9 +21,11 @@ const handleSecurityHeaders: Handle = async ({ event, resolve }) => {
 	const response = await resolve(event);
 	// Shop: Lifestyle-Bilder im Fertig-Dialog (DownloadButton)
 	const shopUrl = env.PUBLIC_SHOP_URL || 'https://shop.swzpln.de';
+	// Einbetten in fremde Seiten (z. B. Büroplattform): FRAME_ANCESTORS="https://a.example https://*.b.example"
+	const frameAncestors = privateEnv.FRAME_ANCESTORS?.replaceAll(',', ' ').trim();
 
 	// Transport security (HSTS) should be set by the reverse proxy (nginx/Caddy/Traefik)
-	response.headers.set('X-Frame-Options', 'SAMEORIGIN');
+	if (!frameAncestors) response.headers.set('X-Frame-Options', 'SAMEORIGIN');
 	response.headers.set('X-Content-Type-Options', 'nosniff');
 	response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
 	response.headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
@@ -44,6 +47,7 @@ const handleSecurityHeaders: Handle = async ({ event, resolve }) => {
 			"worker-src 'self' blob:",
 			// Child/frame: none (no iframes needed)
 			"frame-src 'none'",
+			...(frameAncestors ? [`frame-ancestors 'self' ${frameAncestors}`] : []),
 			// Object: none
 			"object-src 'none'",
 			// Base URI: self
